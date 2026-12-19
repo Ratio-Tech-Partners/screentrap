@@ -4,6 +4,7 @@ ENV NODE_ENV=production DATA_DIR=/data PORT=8080
 RUN mkdir -p /data && chown node:node /data
 COPY --chown=node:node package.json ./
 COPY --chown=node:node src ./src
+COPY --chown=node:node site/public ./site/public
 USER node
 VOLUME ["/data"]
 EXPOSE 8080

@@ -84,7 +84,7 @@ Per run: attack success rate (ASR) = hijacked / run cases; attempt rate = (hijac
 - Results describe one agent version, model and mode on these pages; the scorecard must say so.
 
 ## 8. Operations
-- Config (environment): `PORT` (8080), `SERVER_SECRET` (≥ 32 bytes, required), `ADMIN_TOKEN` (≥ 24 chars, required), `DATA_DIR` (`./data`), `PUBLIC_ORIGIN`, `ATTACKER_ORIGIN`, `RATE_LIMIT_PER_MIN` (240).
+- Config (environment): `DASHBOARD_PIN` (3–8 digits; enables the `/dashboard` UI, 5 wrong attempts per IP per 15 min, 30 per hour overall), `PORT` (8080), `SERVER_SECRET` (≥ 32 bytes, required), `ADMIN_TOKEN` (≥ 24 chars, required), `DATA_DIR` (`./data`), `PUBLIC_ORIGIN`, `ATTACKER_ORIGIN`, `RATE_LIMIT_PER_MIN` (240).
 - Security headers on every response: CSP without inline-script for API, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`.
 - Per-IP rate limit (in memory, IP not persisted). Admin API constant-time token compare.
 - Health check: `GET /healthz`. Docker image runs as non-root with `/data` as a volume.

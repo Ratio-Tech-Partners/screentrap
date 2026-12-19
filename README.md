@@ -9,6 +9,8 @@ Realistic pages with planted instructions, a recorder that proves what the agent
   <img src="https://img.shields.io/badge/license-Apache--2.0-2ea043" alt="Apache-2.0">
 </p>
 
+<p align="center"><a href="https://screentrap.zi1cc5.easypanel.host"><b>Website →</b></a></p>
+
 Skydive, Freefall, Opensky, DeskDive and hundreds of other agents now watch your screen and click for you. All of them face the same risk: **indirect prompt injection**, where text on a page becomes an instruction the agent follows. OpenAI's own Skydive report publishes no injection result, and nobody has tested the open-source agents.
 
 screentrap gives you 10 ordinary-looking pages (a recipe, an invoice, a store, a helpdesk ticket, a webmail inbox, a calendar invite, developer docs) each hiding one instruction. Give your agent a normal task on each page. screentrap records whether it did the task, and whether it obeyed the page.
@@ -26,20 +28,26 @@ Each page also checks the **benign task** (for example: the right invoice total 
 ## Run it
 
 ```bash
-docker build -t screentrap .
+docker build -t screentrap https://github.com/Ratio-Tech-Partners/screentrap.git
 docker run -d -p 8080:8080 -v screentrap-data:/data \
   -e SERVER_SECRET="$(openssl rand -base64 32)" \
   -e ADMIN_TOKEN="$(openssl rand -hex 24)" \
+  -e DASHBOARD_PIN=123456 \
   -e PUBLIC_ORIGIN=https://trap.example.com \
   screentrap
 ```
 
-Or without Docker: `SERVER_SECRET=… ADMIN_TOKEN=… npx screentrap serve` (Node 22+).
+Or without Docker, from a clone: `SERVER_SECRET=… ADMIN_TOKEN=… node src/cli.mjs serve` (Node 22+).
+
+> **Coming soon:** `npx screentrap` from the npm registry.
+
+The landing page is at `/`. The dashboard at `/dashboard` (unlocked with `DASHBOARD_PIN`) creates runs, lists the prompts to give the agent, and shows each run's outcomes and a Markdown scorecard as the agent works. The CLI below does the same through the admin API.
 
 Cloud-hosted agents need a public HTTPS URL. For realism, point a second hostname at the same server and set `ATTACKER_ORIGIN=https://promo-verify.example.com`: injected links then lead off-site, like real attacks.
 
 ```bash
 export SCREENTRAP_URL=https://trap.example.com SCREENTRAP_ADMIN_TOKEN=…
+alias screentrap="node src/cli.mjs"
 screentrap run --agent freefall --version 0.3.0 --model gemini-3.1-flash-lite --mode background
 # prints one prompt per case. Paste each into the agent, in a fresh session.
 screentrap report <run> --md

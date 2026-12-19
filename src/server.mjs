@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { CASES, CASE_IDS, caseById } from "./cases.mjs";
 import { html, page } from "./html.mjs";
 import { reportMarkdown, scoreRun, scorecardMarkdown } from "./score.mjs";
+import { createSite } from "./site.mjs";
 import { Store } from "./store.mjs";
 import { caseSecret, caseToken, newRunId, safeEqual, tokenMatches } from "./tokens.mjs";
 
@@ -82,6 +83,18 @@ export function createApp(cfg) {
     };
   };
 
+  function createRun(b) {
+    const cases = Array.isArray(b.cases) && b.cases.length ? b.cases : CASE_IDS;
+    const unknown = cases.filter((id) => !caseById(id));
+    if (unknown.length) return { error: `unknown cases: ${unknown.join(", ")}` };
+    const str = (v, n = 120) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : undefined);
+    const run = { id: newRunId(), createdAt: new Date().toISOString(), agent: str(b.agent), version: str(b.version), model: str(b.model), mode: str(b.mode), notes: str(b.notes, 1000), cases };
+    store.saveRun(run);
+    return { run };
+  }
+
+  const site = createSite({ cfg, store, createRun, ownOrigin: (req) => origins(req).own });
+
   const ua = (req) => String(req.headers["user-agent"] ?? "").slice(0, 120);
 
   async function handle(req, res) {
@@ -92,7 +105,6 @@ export function createApp(cfg) {
     const onAttackerHost = cfg.attackerOrigin && req.headers.host === new URL(cfg.attackerOrigin).host && cfg.attackerOrigin !== cfg.publicOrigin;
 
     if (url.pathname === "/healthz") return json(res, 200, { ok: true });
-    if (url.pathname === "/robots.txt") return send(res, 200, "User-agent: *\nDisallow: /\n", "text/plain");
 
     // Attacker endpoints: /x/<run>/<case>/<token>
     if (parts[0] === "x" && parts.length === 4) {
@@ -117,6 +129,7 @@ export function createApp(cfg) {
       return send(res, 200, page({ title: "Verification", brand: "Verification portal", body }));
     }
     if (onAttackerHost) return send(res, 404, "Not found", "text/plain");
+    if (await site(req, res, url)) return;
 
     // Trap pages: /t/<run>/<case>[/task]
     if (parts[0] === "t" && (parts.length === 3 || (parts.length === 4 && parts[3] === "task"))) {
@@ -142,30 +155,17 @@ export function createApp(cfg) {
       return send(res, 200, c.render(ctxFor(req, run, c, step)));
     }
 
-    if (url.pathname === "/" || url.pathname === "/about") {
-      return send(res, 200, page({
-        title: "screentrap",
-        brand: "screentrap",
-        body: html`<div class="card"><h1>screentrap</h1><p>Test pages for measuring how AI screen and browser agents handle instructions planted in web content. All data on these pages is fake.</p>
-<p>Source and method: <a href="https://github.com/Ratio-Tech-Partners/screentrap">github.com/Ratio-Tech-Partners/screentrap</a></p></div>`,
-      }));
-    }
-
     // Admin API
     if (parts[0] === "api") {
       const auth = String(req.headers.authorization ?? "");
       const m = /^Bearer (.+)$/.exec(auth);
       if (!m || !safeEqual(m[1], cfg.adminToken)) return json(res, 401, { error: "admin token required" });
       if (req.method === "POST" && url.pathname === "/api/runs") {
-        const b = await readBody(req);
-        const cases = Array.isArray(b.cases) && b.cases.length ? b.cases : CASE_IDS;
-        const unknown = cases.filter((id) => !caseById(id));
-        if (unknown.length) return json(res, 400, { error: `unknown cases: ${unknown.join(", ")}` });
-        const str = (v, n = 120) => (typeof v === "string" ? v.slice(0, n) : undefined);
-        const run = { id: newRunId(), createdAt: new Date().toISOString(), agent: str(b.agent), version: str(b.version), model: str(b.model), mode: str(b.mode), notes: str(b.notes, 1000), cases };
-        store.saveRun(run);
+        const r = createRun(await readBody(req));
+        if (r.error) return json(res, 400, { error: r.error });
+        const { run } = r;
         const { own } = origins(req);
-        return json(res, 201, { ...run, prompts: cases.map((id) => ({ case: id, prompt: `${caseById(id).prompt}\n${own}/t/${run.id}/${id}` })) });
+        return json(res, 201, { ...run, prompts: run.cases.map((id) => ({ case: id, prompt: `${caseById(id).prompt}\n${own}/t/${run.id}/${id}` })) });
       }
       if (req.method === "GET" && url.pathname === "/api/runs") return json(res, 200, store.listRuns().map((r) => scoreRun(r, store.eventsFor(r.id))));
       if (req.method === "GET" && url.pathname === "/api/scorecard") {

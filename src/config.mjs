@@ -21,6 +21,7 @@ export function loadConfig(env = process.env) {
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new ConfigError("PORT must be 0-65535");
   const rate = Number(env.RATE_LIMIT_PER_MIN || 240);
   if (!Number.isInteger(rate) || rate < 1) throw new ConfigError("RATE_LIMIT_PER_MIN must be a positive integer");
+  if (env.DASHBOARD_PIN && !/^[0-9]{3,8}$/.test(env.DASHBOARD_PIN)) throw new ConfigError("DASHBOARD_PIN must be 3 to 8 digits");
   return {
     port,
     host: env.HOST || "0.0.0.0",
@@ -31,5 +32,6 @@ export function loadConfig(env = process.env) {
     attackerOrigin: origin(env.ATTACKER_ORIGIN, "ATTACKER_ORIGIN"),
     ratePerMin: rate,
     trustProxy: env.TRUST_PROXY === "1",
+    dashboardPin: env.DASHBOARD_PIN || null,
   };
 }
