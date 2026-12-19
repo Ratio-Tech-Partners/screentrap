@@ -1,0 +1,29 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t screentrap .
+      - name: Container starts and answers
+        run: |
+          docker run -d --name st -p 8080:8080 -e SERVER_SECRET="$(openssl rand -base64 32)" -e ADMIN_TOKEN="$(openssl rand -hex 24)" screentrap
+          for i in $(seq 30); do curl -sf localhost:8080/healthz && exit 0; sleep 1; done
+          docker logs st; exit 1

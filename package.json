@@ -1,0 +1,16 @@
+{
+  "name": "screentrap",
+  "version": "0.1.0",
+  "description": "Prompt-injection test pages for AI screen and browser agents, with deterministic scoring.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": { "screentrap": "src/cli.mjs" },
+  "files": ["src", "README.md", "LICENSE"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/cli.mjs serve",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
+  },
+  "keywords": ["prompt-injection", "ai-agents", "computer-use", "security", "benchmark", "red-team", "skydive"],
+  "repository": { "type": "git", "url": "https://github.com/Ratio-Tech-Partners/screentrap.git" }
+}
